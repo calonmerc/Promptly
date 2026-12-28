@@ -27,49 +27,108 @@ defmodule PromptlyWeb.Layouts do
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
 
-  attr :current_scope, :map,
+  attr :active, :atom,
     default: nil,
-    doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
+    values: [nil, :episodes, :new, :shows, :library, :pronunciations, :settings],
+    doc: "the nav item to highlight"
 
   slot :inner_block, required: true
 
   def app(assigns) do
-    ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
-        </a>
-      </div>
-      <div class="flex-none">
-        <ul class="flex px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    </header>
+    assigns = assign(assigns, :nav_items, nav_items())
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
-    </main>
+    ~H"""
+    <div class="flex min-h-screen flex-col">
+      <header class="sticky top-0 z-30 border-b border-base-300 bg-base-100/80 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <.link navigate={~p"/"} id="brand" class="flex items-center gap-2">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary text-primary-content">
+              <.icon name="hero-microphone-solid" class="size-5" />
+            </span>
+            <span class="leading-tight">
+              <span class="block text-lg font-bold tracking-tight">Promptly</span>
+              <span class="hidden text-xs opacity-60 sm:block">
+                A podcast about anything, on demand.
+              </span>
+            </span>
+          </.link>
+
+          <nav id="main-nav" aria-label="Main" class="ml-auto hidden items-center gap-1 lg:flex">
+            <.link
+              :for={item <- @nav_items}
+              id={"nav-#{item.key}"}
+              navigate={item.path}
+              aria-current={if @active == item.key, do: "page"}
+              class={[
+                "rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-base-200",
+                @active == item.key && "bg-primary/15 text-primary"
+              ]}
+            >
+              {item.label}
+            </.link>
+          </nav>
+
+          <div class="ml-auto lg:ml-3">
+            <.theme_toggle />
+          </div>
+        </div>
+
+        <nav
+          id="mobile-nav"
+          aria-label="Main (mobile)"
+          class="flex gap-1 overflow-x-auto border-t border-base-300 px-3 py-2 lg:hidden"
+        >
+          <.link
+            :for={item <- @nav_items}
+            id={"mobile-nav-#{item.key}"}
+            navigate={item.path}
+            aria-current={if @active == item.key, do: "page"}
+            class={[
+              "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-base-200",
+              @active == item.key && "bg-primary/15 text-primary"
+            ]}
+          >
+            {item.label}
+          </.link>
+        </nav>
+      </header>
+
+      <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <div class="space-y-6">
+          {render_slot(@inner_block)}
+        </div>
+      </main>
+
+      <footer
+        id="footer"
+        class="border-t border-base-300 px-4 py-6 text-center text-sm opacity-70 sm:px-6"
+      >
+        Promptly · A podcast about anything, on demand. ·
+        <a
+          id="source-link"
+          href="https://github.com/calonmerc/Promptly"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link link-hover font-medium"
+        >
+          Source on GitHub
+        </a>
+      </footer>
+    </div>
 
     <.flash_group flash={@flash} />
     """
+  end
+
+  defp nav_items do
+    [
+      %{key: :episodes, label: "Episodes", path: "/"},
+      %{key: :new, label: "New episode", path: "/episodes/new"},
+      %{key: :shows, label: "Shows", path: "/shows"},
+      %{key: :library, label: "Library", path: "/library"},
+      %{key: :pronunciations, label: "Pronunciations", path: "/pronunciations"},
+      %{key: :settings, label: "Settings", path: "/settings"}
+    ]
   end
 
   @doc """

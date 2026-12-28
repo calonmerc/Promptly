@@ -33,6 +33,8 @@ defmodule Promptly.Episodes.Episode do
     field :warnings, {:array, :string}, default: []
     field :one_off, :boolean, default: false
     belongs_to :show, Promptly.Shows.Show
+    has_many :characters, Promptly.Episodes.Character
+    has_many :lines, Promptly.Episodes.Line
 
     timestamps(type: :utc_datetime)
   end
