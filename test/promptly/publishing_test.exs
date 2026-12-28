@@ -351,6 +351,37 @@ defmodule Promptly.PublishingTest do
     assert href =~ "/covers/"
   end
 
+  test "feed items carry the episode's resolved author and explicit flag", %{dir: dir} do
+    show = show!(%{author: "Show Author", explicit: true})
+    inherited = episode!(%{show_id: show.id, title: "Inherits", number: 1})
+
+    own =
+      episode!(%{
+        show_id: show.id,
+        title: "Own",
+        number: 2,
+        author: "Guest",
+        author_email: "guest@example.test",
+        explicit: false
+      })
+
+    for ep <- [inherited, own] do
+      v = version!(dir, ep, 1, "MP3-#{ep.id}")
+      assert {:ok, _} = Publishing.publish(ep.id, v.id)
+    end
+
+    doc = feed_doc("promptly/feeds/#{show.slug}.xml")
+
+    assert texts(doc, "/rss/channel/item/itunes:author") |> Enum.sort() == [
+             "Guest",
+             "Show Author"
+           ]
+
+    assert texts(doc, "/rss/channel/item/itunes:explicit") |> Enum.sort() == ["false", "true"]
+    # an item <author> is only written for an address set on that episode
+    assert texts(doc, "/rss/channel/item/author") == ["guest@example.test (Guest)"]
+  end
+
   test "other refusals", %{dir: dir} do
     show = show!()
     ep = episode!(%{show_id: show.id})

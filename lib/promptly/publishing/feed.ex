@@ -10,7 +10,8 @@ defmodule Promptly.Publishing.Feed do
 
   Item keys: `:title`, `:description`, `:pub_date` (`DateTime`), `:guid`, `:enclosure_url`,
   `:enclosure_length` (bytes), optional `:duration_ms`, `:episode_number`, `:image_url`,
-  `:enclosure_type` (default `audio/mpeg`).
+  `:enclosure_type` (default `audio/mpeg`), `:author` (written as `itunes:author`), `:author_email`
+  (written as the RSS `<author>`, only when given), `:explicit` (boolean; written as `itunes:explicit`).
 
   All text is XML-escaped. Characters that are illegal in XML 1.0 are dropped. Non-ASCII text is
   written as UTF-8.
@@ -120,6 +121,15 @@ defmodule Promptly.Publishing.Feed do
       ~s(  <guid isPermaLink="false">#{escape(i.guid)}</guid>\n),
       ~s(  <enclosure url="#{escape(i.enclosure_url)}" length="#{i.enclosure_length}" ) <>
         ~s(type="#{escape(i[:enclosure_type] || "audio/mpeg")}"/>\n),
+      if(i[:author_email],
+        do: tag("author", author_line(i[:author_email], i[:author]), "  "),
+        else: []
+      ),
+      tag("itunes:author", i[:author], "  "),
+      if(Map.has_key?(i, :explicit),
+        do: tag("itunes:explicit", if(i.explicit, do: "true", else: "false"), "  "),
+        else: []
+      ),
       if(i[:duration_ms], do: tag("itunes:duration", duration(i.duration_ms), "  "), else: []),
       if(i[:episode_number],
         do: tag("itunes:episode", Integer.to_string(i.episode_number), "  "),
@@ -129,6 +139,11 @@ defmodule Promptly.Publishing.Feed do
       "</item>\n"
     ]
   end
+
+  # RSS 2.0 <author> is "email (Name)".
+  defp author_line(email, nil), do: email
+  defp author_line(email, ""), do: email
+  defp author_line(email, name), do: "#{email} (#{name})"
 
   defp tag(_name, nil, _indent), do: []
   defp tag(name, value, indent), do: [indent, "<", name, ">", escape(value), "</", name, ">\n"]

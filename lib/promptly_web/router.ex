@@ -60,6 +60,7 @@ defmodule PromptlyWeb.Router do
 
     live "/", EpisodesLive
     live "/episodes/new", EpisodeLive.New
+    live "/episodes/:id", EpisodeLive.Details
     live "/episodes/:id/script", EpisodeLive.Script
     live "/episodes/:id/cast", EpisodeLive.Cast
     live "/episodes/:id/review", EpisodeLive.Review

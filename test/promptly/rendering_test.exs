@@ -181,6 +181,22 @@ defmodule Promptly.RenderingTest do
       refute Map.has_key?(tags, "track")
     end
 
+    test "an episode's own author and title win in the MP3 tags", %{wav: wav} do
+      {:ok, _} = Promptly.Settings.update(%{oneoffs_title: "My One-offs", oneoffs_author: "Kyle"})
+
+      %{episode: ep} =
+        scenario(%{one_off: true, number: nil, author: "Guest Host", title: "Custom"})
+
+      stub_tts(wav)
+      assert :ok = perform(ep.id)
+      [v] = Rendering.list_versions(ep.id)
+      tags = probe!(Rendering.version_path(v, :mp3))["format"]["tags"]
+      assert tags["artist"] == "Guest Host"
+      assert tags["title"] == "Custom"
+      # the album is still the feed name
+      assert tags["album"] == "My One-offs"
+    end
+
     test "instructions are not sent when disabled for the voice", %{wav: wav} do
       %{episode: ep} = scenario()
       Repo.insert!(%VoiceSetting{voice_id: "v-theo", instructions_enabled: false})

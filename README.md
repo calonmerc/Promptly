@@ -16,6 +16,8 @@ Design and build phases: [PLAN.md](PLAN.md). Rules for coding agents: [AGENTS.md
 6. Redo any line and re-stitch. Every finished MP3 is a version.
 7. Publish a version to the show's RSS feed (or the shared one-offs feed). Nothing is published until you click Publish.
 
+Each episode has a **Details** page (click its title in the list) for its title, author, author email, explicit flag and cover style. Anything left blank is inherited: an episode in a show uses the show's value, and if the show doesn't set it either, the system defaults (the one-offs settings). One-offs use the system defaults directly. The resolved values feed the MP3 tags, the cover and the feed item.
+
 There is no login. Run it on a private network (Tailscale) only.
 
 ## Running with Docker

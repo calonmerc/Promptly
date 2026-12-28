@@ -561,9 +561,16 @@ defmodule Promptly.Publishing do
     rows
     |> Enum.sort_by(fn {p, _, _} -> DateTime.to_unix(p.published_at) end, :desc)
     |> Enum.map(fn {p, e, v} ->
+      meta = Promptly.Episodes.Metadata.resolve(e)
+
       %{
-        title: e.title || "Episode #{e.id}",
-        description: first_present([e.show_notes, e.summary, e.title]),
+        title: meta.title.value || "Episode #{e.id}",
+        description: first_present([e.show_notes, e.summary, meta.title.value]),
+        author: meta.author.value,
+        # The item-level <author> (an email) is only written when this episode sets its own,
+        # so inherited addresses stay in the channel owner tag only.
+        author_email: if(meta.author_email.source == :episode, do: meta.author_email.value),
+        explicit: meta.explicit.value == true,
         pub_date: p.published_at,
         guid: p.guid,
         enclosure_url: store.public_url(settings, p.audio_key),

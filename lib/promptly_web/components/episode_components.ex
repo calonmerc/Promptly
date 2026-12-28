@@ -6,6 +6,7 @@ defmodule PromptlyWeb.EpisodeComponents do
 
   @steps [
     {:new, "Script"},
+    {:details, "Details"},
     {:cast, "Cast"},
     {:review, "Review"},
     {:render, "Render"},
@@ -48,7 +49,7 @@ defmodule PromptlyWeb.EpisodeComponents do
   end
 
   attr :episode, :map, required: true
-  attr :current, :atom, required: true, values: [:cast, :review, :render, :publish]
+  attr :current, :atom, required: true, values: [:details, :cast, :review, :render, :publish]
 
   @doc "Step bar for an existing episode. Steps are links so people can go back."
   def steps(assigns) do
@@ -72,6 +73,7 @@ defmodule PromptlyWeb.EpisodeComponents do
     """
   end
 
+  defp step_path(%{id: id}, :details), do: ~p"/episodes/#{id}"
   defp step_path(%{id: id}, :cast), do: ~p"/episodes/#{id}/cast"
   defp step_path(%{id: id}, :review), do: ~p"/episodes/#{id}/review"
   defp step_path(%{id: id}, :render), do: ~p"/episodes/#{id}/render"

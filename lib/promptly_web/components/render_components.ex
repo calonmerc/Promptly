@@ -12,6 +12,9 @@ defmodule PromptlyWeb.RenderComponents do
   def episode_steps(assigns) do
     ~H"""
     <nav id="episode-steps" aria-label="Episode steps" class="flex flex-wrap gap-2 text-sm">
+      <.link id="steps-details" navigate={~p"/episodes/#{@episode_id}"} class="btn btn-ghost btn-sm">
+        <.icon name="hero-adjustments-horizontal" class="size-4" /> Details
+      </.link>
       <.link
         id="steps-review"
         navigate={~p"/episodes/#{@episode_id}/review"}

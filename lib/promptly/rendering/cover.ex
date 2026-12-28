@@ -36,8 +36,9 @@ defmodule Promptly.Rendering.Cover do
   """
   @spec generate(struct(), Path.t()) :: {:ok, Path.t()} | {:error, String.t()}
   def generate(episode, out_path) do
-    {style, show_name} = identity(episode)
-    render(style, show_name, episode.title, out_path, @size)
+    {_style, show_name} = identity(episode)
+    meta = Promptly.Episodes.Metadata.values(episode)
+    render(meta.cover_style, show_name, meta.title, out_path, @size)
   end
 
   @doc "A small (600x600) JPEG preview as bytes, for the style picker or the episode page."

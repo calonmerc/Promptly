@@ -323,16 +323,19 @@ defmodule Promptly.Rendering do
   end
 
   defp metadata(episode, settings) do
-    {album, artist} =
+    album =
       case episode.show do
-        nil -> {settings.oneoffs_title, settings.oneoffs_author}
-        show -> {show.name, show.author}
+        nil -> settings.oneoffs_title
+        show -> show.name
       end
 
+    # Title and artist follow the episode's own values, then the show, then the system defaults.
+    meta = Promptly.Episodes.Metadata.values(episode)
+
     %{
-      title: episode.title,
+      title: meta.title,
       album: album,
-      artist: artist,
+      artist: meta.author,
       track: episode.number && Integer.to_string(episode.number),
       comment: episode.show_notes
     }

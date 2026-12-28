@@ -24,7 +24,11 @@ defmodule Promptly.Episodes.Episode do
       :pipeline_note,
       :auto_render,
       :auto_publish,
-      :drop_unmatched_cues
+      :drop_unmatched_cues,
+      :author,
+      :author_email,
+      :explicit,
+      :cover_style
     ])
   end
 
@@ -37,6 +41,11 @@ defmodule Promptly.Episodes.Episode do
     field :status, :string
     field :warnings, {:array, :string}, default: []
     field :one_off, :boolean, default: false
+    # Overrides. nil = inherit from the show, then from the system defaults (Settings).
+    field :author, :string
+    field :author_email, :string
+    field :explicit, :boolean
+    field :cover_style, :string
     field :pipeline, :string
     field :pipeline_note, :string
     field :auto_render, :boolean, default: false
