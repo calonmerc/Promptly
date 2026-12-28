@@ -69,6 +69,7 @@ defmodule Promptly.MixProject do
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
       {:oban, "~> 2.20"},
+      {:open_api_spex, "~> 3.21"},
       {:req, "~> 0.5"},
       {:mox, "~> 1.2", only: :test}
     ]

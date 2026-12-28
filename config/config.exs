@@ -63,7 +63,7 @@ config :promptly, Oban,
   repo: Promptly.Repo,
   # Studio takes one request at a time, so rendering is serial.
   plugins: [{Oban.Lifeline, rescue_after: :timer.minutes(30)}],
-  queues: [render: 1, publish: 2]
+  queues: [render: 1, publish: 2, pipeline: 2]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

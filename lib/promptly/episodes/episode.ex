@@ -19,7 +19,12 @@ defmodule Promptly.Episodes.Episode do
       :status,
       :warnings,
       :one_off,
-      :show_id
+      :show_id,
+      :pipeline,
+      :pipeline_note,
+      :auto_render,
+      :auto_publish,
+      :drop_unmatched_cues
     ])
   end
 
@@ -32,6 +37,11 @@ defmodule Promptly.Episodes.Episode do
     field :status, :string
     field :warnings, {:array, :string}, default: []
     field :one_off, :boolean, default: false
+    field :pipeline, :string
+    field :pipeline_note, :string
+    field :auto_render, :boolean, default: false
+    field :auto_publish, :boolean, default: false
+    field :drop_unmatched_cues, :boolean, default: false
     belongs_to :show, Promptly.Shows.Show
     has_many :characters, Promptly.Episodes.Character
     has_many :lines, Promptly.Episodes.Line

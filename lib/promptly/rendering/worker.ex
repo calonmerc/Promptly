@@ -17,8 +17,13 @@ defmodule Promptly.Rendering.Worker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"episode_id" => episode_id} = args}) do
     case Promptly.Rendering.render(episode_id, args["line_id"]) do
-      {:ok, _version} -> :ok
-      {:error, message} -> {:cancel, message}
+      {:ok, _version} ->
+        Promptly.Pipeline.render_finished(episode_id, :ok)
+        :ok
+
+      {:error, message} ->
+        Promptly.Pipeline.render_finished(episode_id, {:error, message})
+        {:cancel, message}
     end
   end
 end
