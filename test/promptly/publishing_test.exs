@@ -336,6 +336,21 @@ defmodule Promptly.PublishingTest do
     assert msg =~ "private"
   end
 
+  test "a channel cover is drawn and uploaded when none exists", %{dir: dir} do
+    Application.put_env(:promptly, :auto_channel_cover, true)
+    on_exit(fn -> Application.put_env(:promptly, :auto_channel_cover, false) end)
+
+    show = show!()
+    ep = episode!(%{show_id: show.id})
+    v = version!(dir, ep, 1, "abc")
+
+    assert {:ok, _} = Publishing.publish(ep.id, v.id)
+    assert Publishing.channel_cover_key(show)
+    doc = feed_doc("promptly/feeds/#{show.slug}.xml")
+    assert [href] = attr(doc, "/rss/channel/itunes:image/@href")
+    assert href =~ "/covers/"
+  end
+
   test "other refusals", %{dir: dir} do
     show = show!()
     ep = episode!(%{show_id: show.id})

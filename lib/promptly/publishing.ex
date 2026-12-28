@@ -81,6 +81,7 @@ defmodule Promptly.Publishing do
          {:ok, version} <- fetch_version(episode, version_id),
          {:ok, scope} <- scope_for(episode, true),
          :ok <- check_s3(settings),
+         :ok <- ensure_channel_cover(scope, settings),
          {:ok, files} <- prepare_files(episode, version) do
       existing = Repo.get_by(Publication, episode_id: episode.id)
       old_keys = keys(existing)
@@ -183,6 +184,37 @@ defmodule Promptly.Publishing do
 
   @doc "Object key of the channel cover, if one was uploaded."
   def channel_cover_key(scope), do: CoverStore.get(scope_id(scope))
+
+  # Apple wants channel artwork. If none was uploaded, draw one from the show's cover style.
+  defp ensure_channel_cover(scope, settings) do
+    if channel_cover_key(scope) || !Application.get_env(:promptly, :auto_channel_cover, true) do
+      :ok
+    else
+      {style, name} =
+        case scope do
+          :one_offs -> {settings.oneoffs_cover_style, settings.oneoffs_title}
+          %Show{} = show -> {show.cover_style, show.name}
+        end
+
+      path =
+        Path.join(
+          Promptly.Paths.dir("tmp"),
+          "channel-cover-#{System.unique_integer([:positive])}.jpg"
+        )
+
+      try do
+        with {:ok, _} <- Promptly.Rendering.Cover.render(style, name, nil, path),
+             {:ok, _key} <- upload_channel_cover(scope, path) do
+          :ok
+        else
+          # Missing artwork is reported by validate_feed_ready/1; it does not block publishing.
+          _ -> :ok
+        end
+      after
+        File.rm(path)
+      end
+    end
+  end
 
   defp upload_channel_cover(scope, path) do
     settings = Settings.get()

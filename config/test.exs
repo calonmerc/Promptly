@@ -39,3 +39,6 @@ config :promptly,
   tts_client: Promptly.TTS.ClientMock,
   object_storage: Promptly.Storage.ObjectStorageMock,
   audio_source: Promptly.Audio.SourceMock
+
+# Publishing tests count uploaded objects; one test turns this back on.
+config :promptly, auto_channel_cover: false
