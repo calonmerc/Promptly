@@ -21,7 +21,12 @@ defmodule PromptlyWeb.Router do
 
   # REST API (no login, private networks only). The spec is generated from the controllers.
   scope "/api" do
-    get "/docs", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi.json"
+    get "/docs", OpenApiSpex.Plug.SwaggerUI,
+      path: "/api/openapi.json",
+      # Bundled in priv/static/swagger-ui (no CDN: Promptly must work offline)
+      swagger_ui_css_url: "/swagger-ui/swagger-ui.css",
+      swagger_ui_js_bundle_url: "/swagger-ui/swagger-ui-bundle.js",
+      swagger_ui_js_standalone_preset_url: "/swagger-ui/swagger-ui-standalone-preset.js"
 
     scope "/v1", PromptlyWeb.Api do
       pipe_through :api

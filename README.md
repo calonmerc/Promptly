@@ -89,7 +89,7 @@ The public base URL must serve objects anonymously and support `HEAD` and byte-r
 A JSON REST API drives the same pipeline as the UI. Base URL `/api/v1`, for example `http://localhost:4747/api/v1`.
 
 - OpenAPI 3 spec (generated from the code): `/api/openapi.json`
-- Swagger UI: `/api/docs` (the page loads Swagger UI's CSS and JavaScript from `cdnjs.cloudflare.com`, so the browser needs internet access; the API itself does not)
+- Swagger UI: `/api/docs` (Swagger UI is bundled in `priv/static/swagger-ui`, so it works without internet access)
 
 **There is no authentication.** Same trust model as the UI: reach it only over a private network (Tailscale) or behind your own authentication. Never expose it to the internet.
 
