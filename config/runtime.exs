@@ -67,7 +67,19 @@ if config_env() == :prod do
         end
       )
 
-  host = System.get_env("PHX_HOST") || "localhost"
+  # Accept PHX_HOST written as "tower", "tower:4747" or "http://tower:4747"; only the host name
+  # is used (the port comes from PORT).
+  host =
+    (System.get_env("PHX_HOST") || "localhost")
+    |> String.trim()
+    |> String.replace(~r{^https?://}i, "")
+    |> String.split(["/", ":"], parts: 2)
+    |> hd()
+    |> case do
+      "" -> "localhost"
+      h -> h
+    end
+
   port = String.to_integer(System.get_env("PORT", "4747"))
 
   origins =

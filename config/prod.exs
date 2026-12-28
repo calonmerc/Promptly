@@ -7,17 +7,9 @@ import Config
 # before starting your production server.
 config :promptly, PromptlyWeb.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
-# Force using SSL in production. This also sets the "strict-security-transport" header,
-# known as HSTS. If you have a health check endpoint, you may want to exclude it below.
-# Note `:force_ssl` is required to be set at compile-time.
-config :promptly, PromptlyWeb.Endpoint,
-  force_ssl: [
-    rewrite_on: [:x_forwarded_proto],
-    exclude: [
-      # paths: ["/health"],
-      hosts: ["localhost", "127.0.0.1"]
-    ]
-  ]
+# Promptly serves plain HTTP and has no login: it is meant for a private network (for example
+# Tailscale). Do not force SSL here: it would redirect every request to an HTTPS port that
+# does not exist. Put a TLS-terminating reverse proxy in front if you want HTTPS.
 
 # Do not print debug messages in production
 config :logger, level: :info
