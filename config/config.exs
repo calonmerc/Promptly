@@ -60,6 +60,7 @@ config :phoenix, :json_library, Jason
 
 config :promptly, Oban,
   engine: Oban.Engines.Lite,
+  notifier: Oban.Notifiers.Isolated,
   repo: Promptly.Repo,
   # Studio takes one request at a time, so rendering is serial.
   plugins: [{Oban.Lifeline, rescue_after: :timer.minutes(30)}],

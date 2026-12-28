@@ -84,6 +84,84 @@ Open `http://<PHX_HOST>:4747`, then go to **Settings** and fill in:
 
 The public base URL must serve objects anonymously and support `HEAD` and byte-range requests. Promptly sends no ACLs, so the bucket (or the CDN in front of it) must allow public reads by itself. Only path-style S3 requests are used, and object keys use only `A-Z a-z 0-9 . _ - /`. The owner email you enter on a show is visible in its public feed.
 
+## API
+
+A JSON REST API drives the same pipeline as the UI. Base URL `/api/v1`, for example `http://localhost:4747/api/v1`.
+
+- OpenAPI 3 spec (generated from the code): `/api/openapi.json`
+- Swagger UI: `/api/docs` (the page loads Swagger UI's CSS and JavaScript from `cdnjs.cloudflare.com`, so the browser needs internet access; the API itself does not)
+
+**There is no authentication.** Same trust model as the UI: reach it only over a private network (Tailscale) or behind your own authentication. Never expose it to the internet.
+
+| Method and path | What it does |
+|---|---|
+| `GET /shows` | Shows, episode counts and the voices remembered per character |
+| `POST /episodes` | Send a script; the pipeline runs in the background (`202`) |
+| `GET /episodes` | List episodes. Filters: `show` (slug or id), `one_off`, `status`, `pipeline`; paging: `limit` (default 50, max 200), `offset` |
+| `GET /episodes/{id}` | One episode in full. `?include=lines` adds the lines |
+| `POST /episodes/{id}/continue` | Resume a `waiting` or `failed` pipeline (`202`; `409` if it is still running) |
+| `POST /episodes/{id}/publish` | Publish the latest (or `{"version_id": n}`) version. Synchronous |
+| `DELETE /episodes/{id}/publish` | Unpublish |
+
+Errors always look like `{"error": {"code": "not_found", "message": "..."}}`. Statuses: `404` unknown show, episode or version; `409` conflict (already running, not published, nothing rendered yet); `422` invalid request, private show or S3 not configured; `502` the storage server failed.
+
+### Send a script
+
+Remembered voices are kept per show (and shared across shows). If every character of the script has a remembered voice, the episode goes through unattended; otherwise it stops and waits for you.
+
+```sh
+curl -sS http://localhost:4747/api/v1/shows
+curl -sS -X POST http://localhost:4747/api/v1/episodes \
+  -H 'content-type: application/json' \
+  -d '{"script": "MARA: Welcome back!\nTHEO: Today: binoculars.", "show": "backyard-astronomy"}'
+```
+
+Body fields: `script` (required), `show` (slug or numeric id; leave out for a one-off), `auto_render` (default `true`), `auto_publish` (default `false`; implies rendering and needs a publishable show and S3 in Settings), `drop_unmatched_cues` (default `false`: a cue with no clip makes the pipeline wait).
+
+**One call: send a script and publish it automatically**
+
+```sh
+curl -sS -X POST http://localhost:4747/api/v1/episodes \
+  -H 'content-type: application/json' \
+  -d '{"script": "MARA: Welcome back!\nTHEO: Today: binoculars.", "show": "backyard-astronomy", "auto_publish": true, "drop_unmatched_cues": true}'
+```
+
+### Follow it, list, continue, publish
+
+```sh
+# Poll one episode (watch "status" and "pipeline"; "pipeline_note" explains a wait or failure)
+curl -sS http://localhost:4747/api/v1/episodes/12
+curl -sS 'http://localhost:4747/api/v1/episodes/12?include=lines'
+
+# List: newest first, optionally filtered
+curl -sS 'http://localhost:4747/api/v1/episodes?show=backyard-astronomy&pipeline=waiting&limit=20'
+curl -sS 'http://localhost:4747/api/v1/episodes?one_off=true&status=rendered'
+
+# Resume after assigning voices in the UI
+curl -sS -X POST http://localhost:4747/api/v1/episodes/12/continue \
+  -H 'content-type: application/json' -d '{"auto_publish": true}'
+
+# Publish by hand (latest version, or a chosen one), and unpublish
+curl -sS -X POST http://localhost:4747/api/v1/episodes/12/publish
+curl -sS -X POST http://localhost:4747/api/v1/episodes/12/publish \
+  -H 'content-type: application/json' -d '{"version_id": 7}'
+curl -sS -X DELETE http://localhost:4747/api/v1/episodes/12/publish
+```
+
+### Statuses and pipeline states
+
+`status` is the stage of the episode: `draft`, `analyzed` (characters and lines extracted), `cast` (voices chosen), `reviewed` (ready to render), `rendered` (has an MP3).
+
+`pipeline` is the background worker:
+
+| `pipeline` | Meaning |
+|---|---|
+| `running` | Working: analyzing, casting, rendering or publishing |
+| `waiting` | A person is needed: a character has no remembered voice, or a cue has no clip. `pipeline_note` says which. Fix it in the UI, then call `continue` |
+| `failed` | Something broke (`pipeline_note` says what). Call `continue` to retry |
+| `done` | Finished: rendered, and published if asked |
+| `null` | The episode is driven by hand in the UI |
+
 ## Development
 
 Needs Elixir 1.19, Erlang/OTP 28 and ffmpeg.

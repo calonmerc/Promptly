@@ -12,10 +12,35 @@ defmodule PromptlyWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug OpenApiSpex.Plug.PutApiSpec, module: PromptlyWeb.Api.Spec
   end
 
   scope "/", PromptlyWeb do
     get "/health", HealthController, :show
+  end
+
+  # REST API (no login, private networks only). The spec is generated from the controllers.
+  scope "/api" do
+    get "/docs", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi.json"
+
+    scope "/v1", PromptlyWeb.Api do
+      pipe_through :api
+
+      get "/shows", ShowController, :index
+      get "/episodes", EpisodeController, :index
+      post "/episodes", EpisodeController, :create
+      get "/episodes/:id", EpisodeController, :show
+      post "/episodes/:id/continue", EpisodeController, :continue
+      post "/episodes/:id/publish", EpisodeController, :publish
+      delete "/episodes/:id/publish", EpisodeController, :unpublish
+
+      match :*, "/*path", NotFoundController, :show
+    end
+
+    scope "/" do
+      pipe_through :api
+      get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
+    end
   end
 
   # Audio and images for the browser: /media/recordings/:id, /media/versions/:id,

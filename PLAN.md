@@ -142,6 +142,15 @@ Settings: S3 endpoint, region, bucket, access key, secret key, public base URL, 
 
 Submitting feeds to podcast directories is out of scope.
 
+## API (added by Kyle after phase 9 was planned)
+
+A REST API under `/api/v1`, described by an OpenAPI 3 document generated from code (`open_api_spex`): spec at `/api/openapi.json`, Swagger UI at `/api/docs`. Same trust model as the UI: no login, private network only.
+
+- `POST /episodes` sends a script (show by slug or id, or a one-off). With `auto_render` (default true) it runs the whole flow in the background: analyze, cast from remembered voices, review, render. `auto_publish` (default false) also publishes the rendered version.
+- It stops, with `pipeline: "waiting"` and a plain note, when a character has no remembered voice or a cue has no clip (unless `drop_unmatched_cues`). `POST /episodes/{id}/continue` resumes it.
+- `GET /episodes` (all, or filtered by show, one-off, status, pipeline), `GET /episodes/{id}`, `GET /shows` (with remembered casts).
+- `POST` and `DELETE /episodes/{id}/publish` publish and unpublish. Publishing is still only ever done on request.
+
 ## Deployment
 
 - Image: `ghcr.io/calonmerc/promptly`, tagged `latest` and the commit SHA.
