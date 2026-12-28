@@ -33,7 +33,7 @@ defmodule Promptly.Settings do
           Map.put(
             @defaults,
             :studio_url,
-            Application.get_env(:promptly, :studio_url, "http://faster-qwen3-tts-studio:7860")
+            Application.get_env(:promptly, :studio_url, "http://localhost:7860")
           )
 
         struct!(Setting, defaults) |> Repo.insert!()

@@ -54,12 +54,11 @@ ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_ALL=en_US.UTF-8 \
 WORKDIR /app
 COPY --from=build /app/_build/prod/rel/promptly ./
 
-# Runs as uid 99 gid 100 (Unraid nobody:users) with no home dir; /data is a bind mount.
-# Numeric IDs are used so the container works even without a matching passwd entry.
+# Runs as an unprivileged numeric user with no home dir. Override with `--user` / `user:` if your
+# data directory is owned by someone else; /data must be writable by whatever user is used.
 USER 99:100
 
 EXPOSE 4747
-VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://localhost:4747/health || exit 1

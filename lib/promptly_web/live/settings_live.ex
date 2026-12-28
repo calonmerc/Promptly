@@ -291,7 +291,7 @@ defmodule PromptlyWeb.SettingsLive do
           <.input
             field={@form[:studio_url]}
             label="URL"
-            placeholder="http://faster-qwen3-tts-studio:7860"
+            placeholder="http://localhost:7860"
           />
           <.input field={@form[:studio_model]} label="Model" />
           <.secret form={@form} field={:studio_api_key} setting={@setting} labels={@secret_labels} />

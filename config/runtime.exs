@@ -43,7 +43,7 @@ if config_env() == :prod do
 
   config :promptly,
          :studio_url,
-         System.get_env("STUDIO_URL", "http://faster-qwen3-tts-studio:7860")
+         System.get_env("STUDIO_URL", "http://localhost:7860")
 
   config :promptly, Promptly.Repo,
     database: System.get_env("DATABASE_PATH", Path.join(data_dir, "promptly.db")),
