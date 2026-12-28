@@ -39,7 +39,7 @@ defmodule PromptlyWeb.MediaController do
     do: {"versions", Repo.one(from v in Version, where: v.id == ^id, select: v.mp3_file)}
 
   defp lookup("covers", id),
-    do: {"covers", Repo.one(from v in Version, where: v.id == ^id, select: v.cover_file)}
+    do: {"versions", Repo.one(from v in Version, where: v.id == ^id, select: v.cover_file)}
 
   defp lookup("clips", id),
     do: {"clips", Repo.one(from c in Clip, where: c.id == ^id, select: c.file)}

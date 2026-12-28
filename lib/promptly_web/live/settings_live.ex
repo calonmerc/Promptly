@@ -1,6 +1,10 @@
 defmodule PromptlyWeb.SettingsLive do
   use PromptlyWeb, :live_view
 
+  import PromptlyWeb.ShowComponents,
+    only: [category_options: 0, cover_style_options: 0, cover_preview: 1, data_url: 1]
+
+  alias Promptly.Rendering.Cover
   alias Promptly.Settings
 
   @secret_labels %{
@@ -16,7 +20,9 @@ defmodule PromptlyWeb.SettingsLive do
      socket
      |> assign(page_title: "Settings")
      |> assign(models: [], results: %{}, busy: MapSet.new())
-     |> load_setting()}
+     |> assign(preview_src: nil, preview_error: nil, preview_ref: nil, preview_key: nil)
+     |> load_setting()
+     |> initial_preview()}
   end
 
   defp load_setting(socket) do
@@ -27,7 +33,9 @@ defmodule PromptlyWeb.SettingsLive do
   @impl true
   def handle_event("validate", %{"setting" => params}, socket) do
     {:noreply,
-     assign(socket, form: to_form(Settings.change(socket.assigns.setting, params), as: :setting))}
+     socket
+     |> assign(form: to_form(Settings.change(socket.assigns.setting, params), as: :setting))
+     |> request_preview()}
   end
 
   def handle_event("save", %{"setting" => params}, socket) do
@@ -67,7 +75,70 @@ defmodule PromptlyWeb.SettingsLive do
 
   def handle_event("test_s3", _params, socket), do: {:noreply, run(socket, :s3, &test_s3/1)}
 
+  # Rendered by the LiveView process right after mount (not as an async task), so the page shows
+  # first and the connection tests above are never waiting on the preview.
+  defp initial_preview(socket) do
+    if connected?(socket), do: send(self(), :initial_preview)
+    socket
+  end
+
   @impl true
+  def handle_info(:initial_preview, socket) do
+    changeset = socket.assigns.form.source
+    style = Ecto.Changeset.get_field(changeset, :oneoffs_cover_style)
+    title = Ecto.Changeset.get_field(changeset, :oneoffs_title)
+    label = if title in [nil, ""], do: "Promptly One-offs", else: title
+
+    socket =
+      case Cover.preview(style, label, "Episode title") do
+        {:ok, jpeg} ->
+          assign(socket, preview_src: data_url(jpeg), preview_key: {style, title})
+
+        {:error, message} ->
+          assign(socket, preview_error: message, preview_key: {style, title})
+      end
+
+    {:noreply, socket}
+  end
+
+  # The one-offs cover preview follows the form (style and title).
+  defp request_preview(socket) do
+    changeset = socket.assigns.form.source
+    style = Ecto.Changeset.get_field(changeset, :oneoffs_cover_style)
+    title = Ecto.Changeset.get_field(changeset, :oneoffs_title)
+    key = {style, title}
+
+    if not connected?(socket) or key == socket.assigns.preview_key do
+      socket
+    else
+      ref = make_ref()
+      label = if title in [nil, ""], do: "Promptly One-offs", else: title
+
+      socket
+      |> assign(preview_key: key, preview_ref: ref)
+      |> start_async(:preview, fn -> {ref, Cover.preview(style, label, "Episode title")} end)
+    end
+  end
+
+  @impl true
+  def handle_async(:preview, {:ok, {ref, result}}, socket) do
+    cond do
+      ref != socket.assigns.preview_ref ->
+        {:noreply, socket}
+
+      match?({:ok, _}, result) ->
+        {:ok, jpeg} = result
+        {:noreply, assign(socket, preview_src: data_url(jpeg), preview_error: nil)}
+
+      true ->
+        {:error, message} = result
+        {:noreply, assign(socket, preview_src: nil, preview_error: message)}
+    end
+  end
+
+  def handle_async(:preview, {:exit, _reason}, socket),
+    do: {:noreply, assign(socket, preview_src: nil, preview_error: "Preview failed.")}
+
   def handle_async({:test, name}, {:ok, result}, socket),
     do: {:noreply, finish(socket, name, result)}
 
@@ -261,10 +332,23 @@ defmodule PromptlyWeb.SettingsLive do
           <div class="grid gap-x-4 sm:grid-cols-2">
             <.input field={@form[:oneoffs_title]} label="Title" />
             <.input field={@form[:oneoffs_author]} label="Author" />
-            <.input field={@form[:oneoffs_category]} label="Category" />
+            <.input
+              field={@form[:oneoffs_category]}
+              type="select"
+              label="Category"
+              prompt="No category"
+              options={category_options()}
+            />
             <.input field={@form[:oneoffs_language]} label="Language" placeholder="en" />
-            <.input field={@form[:oneoffs_cover_style]} label="Cover style" />
+            <.input
+              field={@form[:oneoffs_cover_style]}
+              type="select"
+              label="Cover style"
+              prompt={"Default (#{Cover.default_style()})"}
+              options={cover_style_options()}
+            />
           </div>
+          <.cover_preview id="oneoffs-cover-preview" src={@preview_src} error={@preview_error} />
           <.input field={@form[:oneoffs_description]} type="textarea" label="Description" rows="3" />
           <.input field={@form[:oneoffs_owner_email]} type="email" label="Owner email" />
           <p id="owner-email-warning" class="-mt-1 mb-2 flex items-center gap-2 text-sm text-warning">

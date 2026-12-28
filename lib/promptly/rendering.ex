@@ -71,9 +71,26 @@ defmodule Promptly.Rendering do
         }
   def progress(episode_id) do
     case :persistent_term.get({__MODULE__, :progress, episode_id}, nil) do
-      nil -> derived_progress(episode_id)
-      last -> last
+      nil ->
+        derived_progress(episode_id)
+
+      %{stage: stage} = last when stage in [:recording, :stitching] ->
+        # A crashed job must not leave the page "busy" forever.
+        if job_active?(episode_id), do: last, else: derived_progress(episode_id)
+
+      last ->
+        last
     end
+  end
+
+  defp job_active?(episode_id) do
+    Repo.exists?(
+      from j in Oban.Job,
+        where:
+          j.worker == "Promptly.Rendering.Worker" and
+            j.state in ["available", "scheduled", "executing", "retryable"] and
+            fragment("json_extract(?, '$.episode_id')", j.args) == ^episode_id
+    )
   end
 
   defp derived_progress(episode_id) do

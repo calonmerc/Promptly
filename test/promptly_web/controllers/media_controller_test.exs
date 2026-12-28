@@ -10,7 +10,7 @@ defmodule PromptlyWeb.MediaControllerTest do
   setup do
     File.write!(Path.join(Paths.dir("recordings"), "r-test.wav"), @bytes)
     File.write!(Path.join(Paths.dir("versions"), "v-test.mp3"), @bytes)
-    File.write!(Path.join(Paths.dir("covers"), "c-test.jpg"), @bytes)
+    File.write!(Path.join(Paths.dir("versions"), "c-test.jpg"), @bytes)
     File.write!(Path.join(Paths.dir("clips"), "k-test.mp3"), @bytes)
     :ok
   end
