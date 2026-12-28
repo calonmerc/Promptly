@@ -108,7 +108,13 @@ defmodule PromptlyWeb.EpisodesLive do
             </span>
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium" id={"episode-#{episode.id}-title"}>
-                {if blank?(episode.title), do: "Untitled episode", else: episode.title}
+                <.link
+                  id={"episode-#{episode.id}-title-link"}
+                  navigate={~p"/episodes/#{episode.id}/cast"}
+                  class="transition-colors hover:text-primary hover:underline"
+                >
+                  {if blank?(episode.title), do: "Untitled episode", else: episode.title}
+                </.link>
               </p>
               <p :if={not blank?(episode.summary)} class="truncate text-sm opacity-70">
                 {episode.summary}

@@ -24,6 +24,7 @@ defmodule PromptlyWeb.EpisodesLiveTest do
     assert has_element?(view, "#group-one-off #episode-#{b.id}")
     assert render(element(view, "#episode-#{a.id}-number")) =~ "1"
     assert has_element?(view, "#episode-#{a.id} [data-status=analyzed]")
+    assert has_element?(view, "#episode-#{a.id}-title-link[href='/episodes/#{a.id}/cast']")
     assert has_element?(view, "#episode-#{a.id}-next[href='/episodes/#{a.id}/cast']")
     assert has_element?(view, "#episode-#{b.id}-next[href='/episodes/#{b.id}/render']")
   end
