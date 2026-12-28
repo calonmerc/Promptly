@@ -400,6 +400,11 @@ defmodule Promptly.Rendering do
             "name" => c.name,
             "description" => c.description,
             "personality" => c.personality,
+            "voice_description" => c.voice_description,
+            "voice_age" => c.voice_age,
+            "voice_pitch" => c.voice_pitch,
+            "voice_tone" => c.voice_tone,
+            "voice_pace" => c.voice_pace,
             "voice_id" => c.voice_id
           }
         end),

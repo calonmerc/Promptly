@@ -10,6 +10,7 @@ defmodule Promptly.Episodes do
   import Ecto.Query
 
   alias Promptly.{Library, Paths, Repo}
+  alias Promptly.Analysis.VoiceDescriptions
   alias Promptly.Episodes.{AiResponse, Character, Episode, Line}
   alias Promptly.Publishing.Publication
   alias Promptly.Rendering.{Recording, Version}
@@ -175,8 +176,13 @@ defmodule Promptly.Episodes do
   to `"analyzed"`. A speech line naming a character that is not in `characters` creates that
   character. A cue line's `cue_name` is the line's `:cue_name`, else its `source_text` lowercased
   with surrounding brackets/asterisks removed (`"[Music]"` -> `"music"`).
+
+  Characters the episode already had are matched by name (any case): they keep their voice, and a
+  character a person edited (`edited: true`) keeps its description, personality and voice
+  description too. Option `:script` also replaces the episode's source script (used when a
+  script is replaced).
   """
-  def save_analysis(%Episode{} = episode, result, responses \\ []) do
+  def save_analysis(%Episode{} = episode, result, responses \\ [], opts \\ []) do
     old_files =
       Repo.all(
         from r in Recording,
@@ -188,6 +194,12 @@ defmodule Promptly.Episodes do
 
     tx =
       Repo.transaction(fn ->
+        previous =
+          Map.new(
+            Repo.all(from c in Character, where: c.episode_id == ^episode.id),
+            &{String.downcase(&1.name), &1}
+          )
+
         Repo.delete_all(from l in Line, where: l.episode_id == ^episode.id)
         Repo.delete_all(from c in Character, where: c.episode_id == ^episode.id)
 
@@ -200,13 +212,15 @@ defmodule Promptly.Episodes do
           result
           |> attr(:characters)
           |> List.wrap()
-          |> Enum.reduce(%{}, fn c, acc -> insert_character(episode, c, acc) end)
+          |> Enum.reduce(%{}, fn c, acc -> insert_character(episode, c, acc, previous) end)
 
         result
         |> attr(:lines)
         |> List.wrap()
         |> Enum.with_index(1)
-        |> Enum.reduce(char_ids, fn {line, pos}, acc -> insert_line(episode, line, pos, acc) end)
+        |> Enum.reduce(char_ids, fn {line, pos}, acc ->
+          insert_line(episode, line, pos, acc, previous)
+        end)
 
         changes = %{
           title: attr(result, :title),
@@ -215,6 +229,12 @@ defmodule Promptly.Episodes do
           warnings: result |> attr(:warnings) |> List.wrap() |> Enum.map(&to_string/1),
           status: "analyzed"
         }
+
+        changes =
+          case Keyword.fetch(opts, :script) do
+            {:ok, script} -> Map.put(changes, :source_script, script)
+            :error -> changes
+          end
 
         case episode |> Ecto.Changeset.change() |> Episode.changeset(changes) |> Repo.update() do
           {:ok, updated} -> updated
@@ -228,7 +248,7 @@ defmodule Promptly.Episodes do
     end
   end
 
-  defp insert_character(episode, attrs, acc) do
+  defp insert_character(episode, attrs, acc, previous) do
     name = attrs |> attr(:name) |> to_string() |> String.trim()
     key = String.downcase(name)
 
@@ -237,23 +257,41 @@ defmodule Promptly.Episodes do
     else
       char =
         %Character{}
-        |> Character.changeset(%{
-          name: name,
-          description: attr(attrs, :description),
-          personality: attr(attrs, :personality),
-          voice_hint: attr(attrs, :voice_hint),
-          episode_id: episode.id
-        })
+        |> Character.changeset(
+          character_attrs(attrs, name, Map.get(previous, key))
+          |> Map.put(:episode_id, episode.id)
+        )
         |> Repo.insert!()
 
       Map.put(acc, key, char.id)
     end
   end
 
-  defp insert_line(episode, attrs, position, char_ids) do
+  @voice_fields [:voice_description, :voice_age, :voice_pitch, :voice_tone, :voice_pace]
+
+  # What to store for a character: the analysis, unless the same-named character from before
+  # was edited by a person. The voice pick always carries over.
+  defp character_attrs(attrs, name, nil) do
+    Map.new([:description, :personality | @voice_fields], &{&1, attr(attrs, &1)})
+    |> Map.put(:name, name)
+  end
+
+  defp character_attrs(attrs, name, %Character{edited: false} = old),
+    do: attrs |> character_attrs(name, nil) |> Map.put(:voice_id, old.voice_id)
+
+  defp character_attrs(_attrs, name, %Character{} = old) do
+    Map.new([:description, :personality, :voice_id | @voice_fields], &{&1, Map.get(old, &1)})
+    |> Map.merge(%{name: name, edited: true})
+  end
+
+  defp insert_line(episode, attrs, position, char_ids, previous) do
     kind = attr(attrs, :kind) |> to_string_or_nil()
     name = attr(attrs, :character) |> to_string_or_nil() |> then(&(&1 && String.trim(&1)))
-    char_ids = if name in [nil, ""], do: char_ids, else: ensure_character(episode, name, char_ids)
+
+    char_ids =
+      if name in [nil, ""],
+        do: char_ids,
+        else: ensure_character(episode, name, char_ids, previous)
 
     character_id =
       if name in [nil, ""], do: nil, else: Map.fetch!(char_ids, String.downcase(name))
@@ -289,10 +327,10 @@ defmodule Promptly.Episodes do
     end
   end
 
-  defp ensure_character(episode, name, char_ids) do
+  defp ensure_character(episode, name, char_ids, previous) do
     if Map.has_key?(char_ids, String.downcase(name)),
       do: char_ids,
-      else: insert_character(episode, %{name: name}, char_ids)
+      else: insert_character(episode, %{name: name}, char_ids, previous)
   end
 
   ## Characters
@@ -306,6 +344,88 @@ defmodule Promptly.Episodes do
     |> Character.changeset(attrs)
     |> Ecto.Changeset.validate_required([:name])
     |> Repo.update()
+  end
+
+  @doc """
+  Edit a character from the UI: name, description, personality and the voice description and
+  traits. Marks it `edited`, so a re-analysis of a replaced script keeps these values. The name
+  must be unique within the episode (any case). Recordings are not affected.
+  """
+  def edit_character(%Character{} = character, attrs) do
+    attrs =
+      attrs
+      |> stringify()
+      |> Map.take(~w(name description personality voice_description) ++ trait_keys())
+      |> Map.put("edited", true)
+      |> Map.update("name", character.name, &String.trim(to_string(&1)))
+
+    character
+    |> Character.changeset(attrs)
+    |> Ecto.Changeset.validate_required([:name])
+    |> validate_unique_name(character)
+    |> Repo.update()
+  end
+
+  defp trait_keys,
+    do: Enum.map(VoiceDescriptions.trait_names(), &to_string(VoiceDescriptions.field(&1)))
+
+  defp validate_unique_name(changeset, character) do
+    Ecto.Changeset.validate_change(changeset, :name, fn :name, name ->
+      key = String.downcase(name)
+
+      if Repo.exists?(
+           from c in Character,
+             where:
+               c.episode_id == ^character.episode_id and c.id != ^character.id and
+                 fragment("lower(?)", c.name) == ^key
+         ),
+         do: [name: "is already used by another character"],
+         else: []
+    end)
+  end
+
+  @doc """
+  Characters whose voice a person edited and that have all four traits. Passed to
+  `Promptly.Analysis.analyze_and_describe/2` as `:locked`, so they keep their voice.
+  """
+  def locked_voices(%Episode{characters: characters}) do
+    characters
+    |> Enum.filter(&(&1.edited and VoiceDescriptions.complete?(&1)))
+    |> Enum.map(
+      &Map.take(&1, [
+        :name,
+        :voice_description
+        | Enum.map(VoiceDescriptions.trait_names(), fn t -> VoiceDescriptions.field(t) end)
+      ])
+    )
+  end
+
+  @doc """
+  Store newly written voice descriptions (`voices` is `%{character name => %{voice_*}}` from
+  `Promptly.Analysis.VoiceDescriptions.describe/3`), the AI responses behind them and the
+  voice warnings. Earlier voice warnings are replaced; other warnings stay. Characters, lines
+  and recordings are untouched.
+  """
+  def save_voice_descriptions(%Episode{} = episode, voices, responses, warnings) do
+    tx =
+      Repo.transaction(fn ->
+        Enum.each(responses, fn resp ->
+          attrs = resp |> stringify() |> Map.put("episode_id", episode.id)
+          Repo.insert!(AiResponse.changeset(%AiResponse{}, attrs))
+        end)
+
+        for c <- episode.characters, voice = Map.get(voices, c.name) do
+          c |> Character.changeset(Map.take(voice, @voice_fields)) |> Repo.update!()
+        end
+
+        kept = Enum.reject(episode.warnings || [], &String.starts_with?(&1, "Voice descriptions"))
+
+        episode
+        |> Ecto.Changeset.change(warnings: kept ++ warnings)
+        |> Repo.update!()
+      end)
+
+    with {:ok, updated} <- tx, do: {:ok, reload(updated)}
   end
 
   @doc "Set (or clear with nil) the Studio voice id of a character."

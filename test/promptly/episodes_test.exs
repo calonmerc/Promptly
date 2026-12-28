@@ -17,8 +17,13 @@ defmodule Promptly.EpisodesTest do
     show_notes: "Notes",
     warnings: ["Script text not covered: \"Mara and Theo host...\""],
     characters: [
-      %{name: "Mara", description: "Host", personality: "curious", voice_hint: "warm alto"},
-      %{name: "Theo", description: "Co-host", personality: "dry", voice_hint: "baritone"}
+      %{
+        name: "Mara",
+        description: "Host",
+        personality: "curious",
+        voice_description: "warm alto"
+      },
+      %{name: "Theo", description: "Co-host", personality: "dry", voice_description: "baritone"}
     ],
     lines: [
       %{
@@ -171,7 +176,7 @@ defmodule Promptly.EpisodesTest do
       assert %{kind: "cue", cue_name: "music", character_id: nil, source_text: "[music]"} = cue
       assert last.gap_ms == -300
       assert last.character.name == "Mara", "character lookup is case-insensitive"
-      assert [%{personality: "curious", voice_hint: "warm alto"}, _] = ep.characters
+      assert [%{personality: "curious", voice_description: "warm alto"}, _] = ep.characters
 
       assert [%AiResponse{model: "m", raw_response: "{}", parsed: %{"title" => "x"}}] =
                Repo.all(from r in AiResponse, where: r.episode_id == ^ep.id)

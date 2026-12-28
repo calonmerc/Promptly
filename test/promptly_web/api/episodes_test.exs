@@ -46,8 +46,8 @@ defmodule PromptlyWeb.Api.EpisodesTest do
         "summary" => "Binoculars first.",
         "show_notes" => "Notes.",
         "characters" => [
-          %{"name" => "Mara", "description" => "host", "personality" => "", "voice_hint" => ""},
-          %{"name" => "Theo", "description" => "host", "personality" => "", "voice_hint" => ""}
+          %{"name" => "Mara", "description" => "host", "personality" => ""},
+          %{"name" => "Theo", "description" => "host", "personality" => ""}
         ],
         "lines" => [
           line("Mara", "Okay, confession."),
@@ -63,9 +63,7 @@ defmodule PromptlyWeb.Api.EpisodesTest do
         ]
       })
 
-    stub(ClientMock, :chat, fn _, _, _ ->
-      {:ok, %{content: reply, raw: reply, finish_reason: "stop"}}
-    end)
+    stub(ClientMock, :chat, Promptly.AIStub.chat(reply))
   end
 
   defp line(c, text) do

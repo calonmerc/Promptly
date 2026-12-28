@@ -153,6 +153,49 @@ defmodule PromptlyWeb.Api.EpisodeController do
     end
   end
 
+  ## Replace the script
+
+  operation(:replace_script,
+    operation_id: "replaceScript",
+    summary: "Replace the script",
+    description: """
+    Replaces the episode's script and analyzes the new one from scratch in the background.
+    Returns `202` at once; poll `GET /episodes/{id}`. The pipeline then carries on as for a new
+    episode (cast from remembered voices, review, render when `auto_render` is on).
+
+    If the analysis fails, nothing changes and the episode shows `pipeline: "failed"` with a note.
+    When it works, the lines and their recordings, title, summary and show notes are replaced.
+    Finished versions and publications are kept. Characters with the same name keep their voice,
+    and characters edited in the UI keep their edits.
+
+    Rejected with `409` while the episode's pipeline or a render is running.
+    """,
+    tags: ["Episodes"],
+    parameters: @id_param,
+    request_body:
+      {"The new script and options", "application/json", Schemas.ReplaceScriptRequest,
+       required: true},
+    responses: %{
+      202 => {"Accepted; the pipeline is running", "application/json", Schemas.EpisodeResponse},
+      404 => @error_404,
+      409 => {"The pipeline or a render is already running", "application/json", Schemas.Error},
+      422 => @error_422
+    }
+  )
+
+  def replace_script(conn, %{id: id}) do
+    body = conn.body_params
+
+    opts =
+      for key <- [:auto_render, :auto_publish, :drop_unmatched_cues],
+          not is_nil(body[key]),
+          do: {key, body[key]}
+
+    with {:ok, _} <- Pipeline.replace_script(id, body[:script], opts), {:ok, ep} <- fetch(id) do
+      render_episode(conn, 202, ep)
+    end
+  end
+
   ## Continue
 
   operation(:continue,

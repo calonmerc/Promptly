@@ -96,7 +96,7 @@ defmodule Promptly.Analysis.HelpersTest do
       "summary" => "S",
       "show_notes" => "N",
       "characters" => [
-        %{"name" => "Mara", "description" => "d", "personality" => "p", "voice_hint" => "v"}
+        %{"name" => "Mara", "description" => "d", "personality" => "p"}
       ],
       "lines" => [
         %{

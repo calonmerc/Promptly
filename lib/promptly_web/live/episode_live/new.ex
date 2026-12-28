@@ -30,7 +30,7 @@ defmodule PromptlyWeb.EpisodeLive.New do
       {:noreply,
        socket
        |> assign(form: to_form(params, as: :episode), busy: true, error: nil)
-       |> start_async(:analyze, fn -> Analysis.analyze(script) end)}
+       |> start_async(:analyze, fn -> Analysis.analyze_and_describe(script) end)}
     end
   end
 

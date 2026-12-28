@@ -16,14 +16,12 @@ defmodule Promptly.AnalysisTest do
     %{
       "name" => "Mara",
       "description" => "Co-host who bought a telescope first.",
-      "personality" => "Self-deprecating, curious",
-      "voice_hint" => "warm, mid-pitched, relaxed"
+      "personality" => "Self-deprecating, curious"
     },
     %{
       "name" => "Theo",
       "description" => "Experienced co-host.",
-      "personality" => "Dry, helpful",
-      "voice_hint" => "lower, calm, teasing"
+      "personality" => "Dry, helpful"
     }
   ]
 
@@ -100,7 +98,7 @@ defmodule Promptly.AnalysisTest do
 
       assert r.title == "Choosing First Binoculars"
       assert r.warnings == []
-      assert [%{name: "Mara", voice_hint: "warm" <> _}, %{name: "Theo"}] = r.characters
+      assert [%{name: "Mara", personality: "Self" <> _}, %{name: "Theo"}] = r.characters
       assert length(r.lines) == 9
 
       # the first sentence is not spoken
@@ -349,7 +347,7 @@ defmodule Promptly.AnalysisTest do
       assert_received {:prompt, second}
       assert first =~ "FIRST part" and second =~ "LATER part"
       # the character list is carried forward
-      assert second =~ "Mara" and second =~ "voice_hint"
+      assert second =~ "Mara" and second =~ "personality"
       refute second =~ "host a show"
       assert String.contains?(first <> second, "Theo: Ten times magnification")
 

@@ -21,12 +21,11 @@ defmodule Promptly.Analysis.Schema do
     character = %{
       "type" => "object",
       "additionalProperties" => false,
-      "required" => ["name", "description", "personality", "voice_hint"],
+      "required" => ["name", "description", "personality"],
       "properties" => %{
         "name" => str,
         "description" => str,
-        "personality" => str,
-        "voice_hint" => str
+        "personality" => str
       }
     }
 
@@ -61,8 +60,7 @@ defmodule Promptly.Analysis.Schema do
   @type character :: %{
           name: String.t(),
           description: String.t(),
-          personality: String.t(),
-          voice_hint: String.t()
+          personality: String.t()
         }
   @type line :: %{
           kind: String.t(),
@@ -123,8 +121,7 @@ defmodule Promptly.Analysis.Schema do
             ch = %{
               name: name,
               description: trim(c["description"]),
-              personality: trim(c["personality"]),
-              voice_hint: trim(c["voice_hint"])
+              personality: trim(c["personality"])
             }
 
             {[ch | chars], errs}

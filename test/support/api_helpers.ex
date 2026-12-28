@@ -28,6 +28,13 @@ defmodule PromptlyWeb.ApiHelpers do
     end
   end
 
+  def api_put(conn, path, body) do
+    conn
+    |> put_req_header("accept", "application/json")
+    |> put_req_header("content-type", "application/json")
+    |> put(path, Jason.encode!(body))
+  end
+
   @doc "Assert the body is the documented Error schema and return {code, message}."
   def assert_error(conn, status, code) do
     assert %{"error" => %{"code" => ^code, "message" => message}} =

@@ -21,11 +21,7 @@ defmodule PromptlyWeb.Api.Presenter do
       show: show_ref(ep.show),
       one_off: ep.one_off,
       warnings: ep.warnings || [],
-      characters:
-        Enum.map(
-          ep.characters,
-          &%{name: &1.name, description: &1.description, voice_id: &1.voice_id}
-        ),
+      characters: Enum.map(ep.characters, &character/1),
       lines_count: length(ep.lines),
       versions: Enum.map(Rendering.list_versions(ep.id), &version/1),
       publication: publication(ep),
@@ -50,6 +46,19 @@ defmodule PromptlyWeb.Api.Presenter do
       published: published?,
       inserted_at: ep.inserted_at,
       updated_at: ep.updated_at
+    }
+  end
+
+  defp character(c) do
+    %{
+      name: c.name,
+      description: c.description,
+      voice_id: c.voice_id,
+      voice_description: c.voice_description,
+      voice_age: c.voice_age,
+      voice_pitch: c.voice_pitch,
+      voice_tone: c.voice_tone,
+      voice_pace: c.voice_pace
     }
   end
 

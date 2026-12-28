@@ -32,8 +32,26 @@ defmodule PromptlyWeb.EpisodeUIHelpers do
       show_notes: "Notes.",
       warnings: ["Script text not covered: \"Extra\""],
       characters: [
-        %{name: "Mara", description: "Co-host", personality: "Curious", voice_hint: "warm"},
-        %{name: "Theo", description: "Expert", personality: "Dry", voice_hint: "low"}
+        %{
+          name: "Mara",
+          description: "Co-host",
+          personality: "Curious",
+          voice_description: "A bright, quick voice with a youthful lilt.",
+          voice_age: "young adult",
+          voice_pitch: "high",
+          voice_tone: "bright",
+          voice_pace: "fast"
+        },
+        %{
+          name: "Theo",
+          description: "Expert",
+          personality: "Dry",
+          voice_description: "A slow, gravelly baritone.",
+          voice_age: "older",
+          voice_pitch: "low",
+          voice_tone: "gravelly",
+          voice_pace: "slow"
+        }
       ],
       lines: [
         %{

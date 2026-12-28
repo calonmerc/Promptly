@@ -14,7 +14,7 @@ defmodule Promptly.Analysis do
   (`finish_reason: "length"`) is re-split and asked again.
   """
   alias Promptly.AI.Client
-  alias Promptly.Analysis.{Check, Chunker, Json, Prompt, Schema}
+  alias Promptly.Analysis.{Check, Chunker, Json, Prompt, Schema, VoiceDescriptions}
   alias Promptly.Settings
   alias Promptly.Settings.Setting
 
@@ -70,6 +70,66 @@ defmodule Promptly.Analysis do
         run(script, settings, opts)
     end
   end
+
+  @doc """
+  `analyze/2`, then write a sound-only voice description for every speaking character
+  (`Promptly.Analysis.VoiceDescriptions`). The characters of the result carry `:voice_description`
+  and `:voice_age`, `:voice_pitch`, `:voice_tone`, `:voice_pace`.
+
+  Option `:locked`: characters (maps with `:name` and the `:voice_*` keys) whose voice must stay
+  as it is; used when a script is replaced and a person already edited those characters.
+
+  The voice step never fails the analysis. If it cannot run, the result carries a warning and
+  characters without voice descriptions; "Rewrite voice descriptions" on the cast page retries.
+  Pairs of speakers that still sound too alike are warnings too.
+  """
+  @spec analyze_and_describe(String.t(), keyword()) :: {:ok, result} | {:error, term()}
+  def analyze_and_describe(script, opts \\ []) do
+    with {:ok, result} <- analyze(script, opts) do
+      {:ok, add_voices(result, opts)}
+    end
+  end
+
+  defp add_voices(result, opts) do
+    speakers =
+      result.lines
+      |> Enum.filter(&(&1.kind == :speech))
+      |> MapSet.new(& &1.character)
+
+    characters = Enum.filter(result.characters, &MapSet.member?(speakers, &1.name))
+
+    voice_opts =
+      Keyword.take(opts, [:settings, :formats]) ++ [locked: Keyword.get(opts, :locked, [])]
+
+    case VoiceDescriptions.describe(
+           characters,
+           VoiceDescriptions.samples(result.lines),
+           voice_opts
+         ) do
+      {:ok, %{voices: voices, warnings: warnings, responses: responses}} ->
+        %{
+          result
+          | characters:
+              Enum.map(result.characters, fn c -> Map.merge(c, Map.get(voices, c.name, %{})) end),
+            warnings: result.warnings ++ warnings,
+            responses: result.responses ++ responses
+        }
+
+      {:error, reason} ->
+        warning =
+          "Voice descriptions could not be written (#{describe_error(reason)}). " <>
+            "Use \"Rewrite voice descriptions\" on the cast page to try again."
+
+        %{result | warnings: result.warnings ++ [warning]}
+    end
+  end
+
+  defp describe_error({:invalid_response, msgs}),
+    do: "the AI returned an invalid response: " <> Enum.join(msgs, "; ")
+
+  defp describe_error(:truncated), do: "the AI's answer was cut off"
+  defp describe_error(:ai_not_configured), do: "the AI endpoint is not configured"
+  defp describe_error(other), do: inspect(other)
 
   defp run(script, %Setting{} = settings, opts) do
     max = chunk_chars(opts)

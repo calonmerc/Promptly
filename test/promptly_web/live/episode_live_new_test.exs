@@ -17,8 +17,8 @@ defmodule PromptlyWeb.EpisodeLive.NewTest do
       "summary" => "Two people say hi.",
       "show_notes" => "Hi.",
       "characters" => [
-        %{"name" => "Mara", "description" => "d", "personality" => "p", "voice_hint" => "h"},
-        %{"name" => "Theo", "description" => "d", "personality" => "p", "voice_hint" => "h"}
+        %{"name" => "Mara", "description" => "d", "personality" => "p"},
+        %{"name" => "Theo", "description" => "d", "personality" => "p"}
       ],
       "lines" => [
         %{
@@ -56,11 +56,15 @@ defmodule PromptlyWeb.EpisodeLive.NewTest do
 
     parent = self()
 
-    expect(AI.ClientMock, :chat, fn _, _, _ ->
-      send(parent, {:analyzing, self()})
+    stub(AI.ClientMock, :chat, fn s, m, o ->
+      if Promptly.AIStub.voices_request?(o) do
+        Promptly.AIStub.chat(reply()).(s, m, o)
+      else
+        send(parent, {:analyzing, self()})
 
-      receive do
-        :go -> {:ok, %{content: reply(), raw: "{}", finish_reason: "stop"}}
+        receive do
+          :go -> {:ok, %{content: reply(), raw: "{}", finish_reason: "stop"}}
+        end
       end
     end)
 

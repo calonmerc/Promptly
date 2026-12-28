@@ -8,6 +8,7 @@ defmodule PromptlyWeb.Api.SpecTest do
     {"post", "/api/v1/episodes"} => "createEpisode",
     {"get", "/api/v1/episodes"} => "listEpisodes",
     {"get", "/api/v1/episodes/{id}"} => "getEpisode",
+    {"put", "/api/v1/episodes/{id}/script"} => "replaceScript",
     {"post", "/api/v1/episodes/{id}/continue"} => "continueEpisode",
     {"post", "/api/v1/episodes/{id}/publish"} => "publishEpisode",
     {"delete", "/api/v1/episodes/{id}/publish"} => "unpublishEpisode"

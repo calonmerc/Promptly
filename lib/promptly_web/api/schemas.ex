@@ -159,9 +159,43 @@ defmodule PromptlyWeb.Api.Schemas do
             type: :string,
             nullable: true,
             description: "Studio voice id, null until a voice is assigned."
+          },
+          voice_description: %OpenApiSpex.Schema{
+            type: :string,
+            nullable: true,
+            description: "How the character should sound (sound only). Null for non-speakers."
+          },
+          voice_age: %OpenApiSpex.Schema{
+            type: :string,
+            nullable: true,
+            enum: Promptly.Analysis.VoiceDescriptions.traits()[:age] ++ [nil]
+          },
+          voice_pitch: %OpenApiSpex.Schema{
+            type: :string,
+            nullable: true,
+            enum: Promptly.Analysis.VoiceDescriptions.traits()[:pitch] ++ [nil]
+          },
+          voice_tone: %OpenApiSpex.Schema{
+            type: :string,
+            nullable: true,
+            enum: Promptly.Analysis.VoiceDescriptions.traits()[:tone] ++ [nil]
+          },
+          voice_pace: %OpenApiSpex.Schema{
+            type: :string,
+            nullable: true,
+            enum: Promptly.Analysis.VoiceDescriptions.traits()[:pace] ++ [nil]
           }
         },
-        required: [:name, :description, :voice_id]
+        required: [
+          :name,
+          :description,
+          :voice_id,
+          :voice_description,
+          :voice_age,
+          :voice_pitch,
+          :voice_tone,
+          :voice_pace
+        ]
       },
       struct?: false
     )
@@ -489,6 +523,41 @@ defmodule PromptlyWeb.Api.Schemas do
           "auto_publish" => true,
           "drop_unmatched_cues" => true
         }
+      },
+      struct?: false
+    )
+  end
+
+  defmodule ReplaceScriptRequest do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(
+      %{
+        title: "ReplaceScriptRequest",
+        type: :object,
+        properties: %{
+          script: %OpenApiSpex.Schema{
+            type: :string,
+            minLength: 1,
+            description: "The new script, in nearly any format."
+          },
+          auto_render: %OpenApiSpex.Schema{
+            type: :boolean,
+            description:
+              "Render as soon as the episode is reviewed. Default: the episode's setting."
+          },
+          auto_publish: %OpenApiSpex.Schema{
+            type: :boolean,
+            description: "Publish after rendering. Default: the episode's setting."
+          },
+          drop_unmatched_cues: %OpenApiSpex.Schema{
+            type: :boolean,
+            description: "Drop cues without a clip. Default: the episode's setting."
+          }
+        },
+        required: [:script],
+        additionalProperties: false,
+        example: %{"script" => "MARA: Welcome back!\nTHEO: Today: telescopes."}
       },
       struct?: false
     )

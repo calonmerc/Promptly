@@ -66,6 +66,95 @@ defmodule Promptly.Pipeline do
     end
   end
 
+  @doc """
+  Replace an episode's script and analyze the new one in the background. Everything is replaced
+  at once only if the analysis succeeds (see `reanalyze/2`); the pipeline then carries on as for
+  a new episode, using the episode's own `auto_render`/`auto_publish`/`drop_unmatched_cues`
+  (or the ones given in `opts`).
+
+  Errors: `:not_found`, `:already_running`, `{:invalid, message}` (blank script).
+  """
+  @spec replace_script(integer(), String.t(), keyword()) ::
+          {:ok, Episode.t()} | {:error, :not_found | :already_running | {:invalid, String.t()}}
+  def replace_script(episode_id, script, opts \\ []) when is_binary(script) do
+    cond do
+      String.trim(script) == "" ->
+        {:error, {:invalid, "The script is empty."}}
+
+      is_nil(Repo.get(Episode, episode_id)) ->
+        {:error, :not_found}
+
+      busy?(episode_id) ->
+        {:error, :already_running}
+
+      true ->
+        attrs =
+          %{pipeline: "running", pipeline_note: "Queued."}
+          |> maybe_put(:auto_render, opts[:auto_render])
+          |> maybe_put(:auto_publish, opts[:auto_publish])
+          |> maybe_put(:drop_unmatched_cues, opts[:drop_unmatched_cues])
+
+        attrs = if attrs[:auto_publish], do: Map.put(attrs, :auto_render, true), else: attrs
+        ep = Episodes.get_episode!(episode_id)
+
+        with :ok <- check_publish_allowed(attrs[:auto_publish] || false, ep.show_id),
+             {:ok, ep} <- Episodes.update_episode(ep, attrs) do
+          %{episode_id: ep.id, script: script} |> Worker.new() |> Oban.insert()
+          {:ok, ep}
+        end
+    end
+  end
+
+  @doc """
+  Analyze `script` and, if that works, replace the episode's script, characters and lines with
+  the result in one step. A failed analysis changes nothing.
+
+  Lines (and their recordings) are replaced. Characters with the same name keep their voice, and
+  those a person edited keep everything they edited. Versions and publications are not touched.
+  The title, summary, show notes and warnings come from the new analysis, the status becomes
+  "analyzed" and the pipeline state is cleared.
+  """
+  @spec reanalyze(Episode.t(), String.t()) :: {:ok, Episode.t()} | {:error, term()}
+  def reanalyze(%Episode{} = episode, script) do
+    episode = Episodes.reload(episode)
+
+    with {:ok, result} <-
+           Analysis.analyze_and_describe(script, locked: Episodes.locked_voices(episode)),
+         {:ok, episode} <-
+           Episodes.save_analysis(episode, result, result.responses, script: script) do
+      Episodes.update_episode(episode, %{pipeline: nil, pipeline_note: nil})
+    end
+  end
+
+  @doc "True while a pipeline or render job is waiting or running for the episode."
+  @spec busy?(integer()) :: boolean()
+  def busy?(episode_id), do: active_job?(episode_id)
+
+  @doc "Run a script replacement. Called by `Promptly.Pipeline.Worker`."
+  @spec run_replace(integer(), String.t()) :: :ok
+  def run_replace(episode_id, script) do
+    case Episodes.get_episode(episode_id) do
+      nil ->
+        :ok
+
+      episode ->
+        set(episode_id, "running", "Analyzing the new script…")
+
+        case reanalyze(episode, script) do
+          {:ok, episode} ->
+            episode |> advance() |> finish(episode_id)
+
+          {:error, reason} ->
+            fail(
+              episode_id,
+              "Analysis of the new script failed: #{describe(reason)}. The previous script and analysis are unchanged."
+            )
+        end
+    end
+  rescue
+    e -> fail(episode_id, "Unexpected error: " <> Exception.message(e))
+  end
+
   defp restart(ep, opts) do
     attrs =
       %{pipeline: "running", pipeline_note: "Queued."}
@@ -122,7 +211,7 @@ defmodule Promptly.Pipeline do
   defp advance(%Episode{status: "draft"} = ep) do
     set(ep.id, "running", "Analyzing the script…")
 
-    case Analysis.analyze(ep.source_script) do
+    case Analysis.analyze_and_describe(ep.source_script) do
       {:ok, result} ->
         case Episodes.save_analysis(ep, result, result.responses) do
           {:ok, ep} -> advance(ep)

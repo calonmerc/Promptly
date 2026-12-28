@@ -99,6 +99,7 @@ A JSON REST API drives the same pipeline as the UI. Base URL `/api/v1`, for exam
 | `POST /episodes` | Send a script; the pipeline runs in the background (`202`) |
 | `GET /episodes` | List episodes. Filters: `show` (slug or id), `one_off`, `status`, `pipeline`; paging: `limit` (default 50, max 200), `offset` |
 | `GET /episodes/{id}` | One episode in full. `?include=lines` adds the lines |
+| `PUT /episodes/{id}/script` | Replace the script and analyze it again from scratch in the background (`202`; `409` if the episode is being processed). Nothing changes if the analysis fails |
 | `POST /episodes/{id}/continue` | Resume a `waiting` or `failed` pipeline (`202`; `409` if it is still running) |
 | `POST /episodes/{id}/publish` | Publish the latest (or `{"version_id": n}`) version. Synchronous |
 | `DELETE /episodes/{id}/publish` | Unpublish |
@@ -136,6 +137,11 @@ curl -sS 'http://localhost:4747/api/v1/episodes/12?include=lines'
 # List: newest first, optionally filtered
 curl -sS 'http://localhost:4747/api/v1/episodes?show=backyard-astronomy&pipeline=waiting&limit=20'
 curl -sS 'http://localhost:4747/api/v1/episodes?one_off=true&status=rendered'
+
+# Replace the script and re-analyze (lines and recordings are replaced; versions and what is
+# published stay; same-named characters keep their voice and any edits you made)
+curl -sS -X PUT http://localhost:4747/api/v1/episodes/12/script \
+  -H 'content-type: application/json' -d '{"script": "MARA: Welcome back!\nTHEO: Today: telescopes."}'
 
 # Resume after assigning voices in the UI
 curl -sS -X POST http://localhost:4747/api/v1/episodes/12/continue \

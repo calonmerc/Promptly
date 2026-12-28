@@ -29,8 +29,8 @@ defmodule Promptly.VoicesTest do
         show_notes: "",
         warnings: [],
         characters: [
-          %{name: "Mara", description: "d", personality: "p", voice_hint: "h"},
-          %{name: "Theo", description: "d", personality: "p", voice_hint: "h"}
+          %{name: "Mara", description: "d", personality: "p"},
+          %{name: "Theo", description: "d", personality: "p"}
         ],
         lines: [
           %{

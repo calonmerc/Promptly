@@ -48,11 +48,13 @@ Read `AGENTS.md` first. Work the phases in order without stopping for review. St
 
 1. **New episode:** paste a script, choose a show or "one-off".
 2. **Analyze:** the AI returns a title, summary, show notes, characters and ordered lines.
-3. **Cast:** for each character, show the AI's description and ask which saved voice to use. Preview on a real line from the script. Preselect remembered picks.
+3. **Cast:** for each character, show the AI's description and its sound-only voice description, and ask which saved voice to use. Preview on a real line from the script. Preselect remembered picks. Characters can be edited here, and the voice descriptions rewritten. Two voices that sound alike are flagged before any audio is made.
 4. **Review:** edit lines, pauses, delivery notes and cues. Highlight every line where the spoken text differs from the source.
 5. **Generate:** record line by line with live progress, then stitch.
 6. **Listen:** redo any line and re-stitch. Each finished MP3 is a new version.
 7. **Publish:** for publishable shows and one-offs.
+
+**Replace script:** at any point before publishing, the script can be replaced (cast page or `PUT /episodes/{id}/script`) and is analyzed again from scratch. Lines, line edits, recordings, title, summary and show notes are replaced. Versions and publications are kept. Characters with the same name keep their voice pick; characters edited by hand keep all their edits. A failed analysis changes nothing.
 
 ## Architecture
 
@@ -71,7 +73,7 @@ Everything persistent lives under `DATA_DIR` (`/data` in the container): databas
 - `clips`: name, kind (intro, outro, sfx, music), file, duration, cue names
 - `episodes`: show (optional), number, title, summary, show notes, source script
 - `ai_responses`: episode, model, request, raw response, parsed result
-- `characters`: episode, name, description, voice id
+- `characters`: episode, name, description, personality, sound-only voice description, four voice traits (age, pitch, tone, pace), voice id, edited flag
 - `lines`: episode, position, kind (speech or cue), character, source text, spoken text, delivery note, gap in ms, clip
 - `recordings`: the current audio for a line, with voice, text, delivery note and seed
 - `versions`: episode, number, MP3, cover, immutable snapshot (script, AI responses, lines, cast)
@@ -79,7 +81,7 @@ Everything persistent lives under `DATA_DIR` (`/data` in the container): databas
 
 ## AI analysis
 
-Ask for structured JSON: `title`, `summary`, `show_notes`, `characters[]` (name, description, personality, what kind of voice suits them) and `lines[]` (kind, character, source_text, spoken_text, delivery, gap_ms).
+Ask for structured JSON: `title`, `summary`, `show_notes`, `characters[]` (name, description, personality) and `lines[]` (kind, character, source_text, spoken_text, delivery, gap_ms).
 
 Rules for the system prompt:
 
@@ -98,6 +100,19 @@ Do not trust the model to follow these. Check in code:
 - Validate the JSON, and retry once with the errors.
 
 Use `json_schema` response format when the endpoint supports it, then fall back to `json_object`, then to extracting JSON from text. If a long script gets truncated, split it on speaker turns and carry the character list forward.
+
+### Voice descriptions
+
+A second AI request, after the characters are known, writes a sound-only voice description for every speaking character, all in one request so the model sees the whole cast. Each character gets four traits from fixed lists (age, pitch, tone, pace) plus one or two sentences about how the voice sounds, with nothing about looks, role or story.
+
+Do not trust the model to keep voices apart. Check in code:
+
+- Every pair of speakers must differ on at least three of the four traits (any different value counts).
+- If a pair does not, send the problems back to the model once.
+- Pairs still too alike after that are warnings on the episode, not errors. Two characters whose traits were both set by hand are warnings only.
+- Characters edited by hand are sent as fixed and never changed. If this step fails, the analysis still succeeds, with a warning.
+
+The cast page repeats the check live while a trait is edited, warns when two speakers have the same saved voice picked, and has a button to rewrite all voice descriptions.
 
 Settings has a "Test connection" button and lists models from `GET /models`.
 
@@ -146,6 +161,7 @@ Submitting feeds to podcast directories is out of scope.
 
 A REST API under `/api/v1`, described by an OpenAPI 3 document generated from code (`open_api_spex`): spec at `/api/openapi.json`, Swagger UI at `/api/docs`. Same trust model as the UI: no login, private network only.
 
+- `PUT /episodes/{id}/script` replaces the script and analyzes it again in the background (`409` while the episode is being processed). The pipeline then carries on as for a new episode.
 - `POST /episodes` sends a script (show by slug or id, or a one-off). With `auto_render` (default true) it runs the whole flow in the background: analyze, cast from remembered voices, review, render. `auto_publish` (default false) also publishes the rendered version.
 - It stops, with `pipeline: "waiting"` and a plain note, when a character has no remembered voice or a cue has no clip (unless `drop_unmatched_cues`). `POST /episodes/{id}/continue` resumes it.
 - `GET /episodes` (all, or filtered by show, one-off, status, pipeline), `GET /episodes/{id}`, `GET /shows` (with remembered casts).

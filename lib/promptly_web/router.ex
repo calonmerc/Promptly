@@ -35,6 +35,7 @@ defmodule PromptlyWeb.Router do
       get "/episodes", EpisodeController, :index
       post "/episodes", EpisodeController, :create
       get "/episodes/:id", EpisodeController, :show
+      put "/episodes/:id/script", EpisodeController, :replace_script
       post "/episodes/:id/continue", EpisodeController, :continue
       post "/episodes/:id/publish", EpisodeController, :publish
       delete "/episodes/:id/publish", EpisodeController, :unpublish
@@ -59,6 +60,7 @@ defmodule PromptlyWeb.Router do
 
     live "/", EpisodesLive
     live "/episodes/new", EpisodeLive.New
+    live "/episodes/:id/script", EpisodeLive.Script
     live "/episodes/:id/cast", EpisodeLive.Cast
     live "/episodes/:id/review", EpisodeLive.Review
     live "/episodes/:id/render", EpisodeLive.Render

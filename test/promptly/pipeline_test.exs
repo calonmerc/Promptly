@@ -53,14 +53,12 @@ defmodule Promptly.PipelineTest do
         %{
           "name" => "Mara",
           "description" => "host",
-          "personality" => "wry",
-          "voice_hint" => "warm"
+          "personality" => "wry"
         },
         %{
           "name" => "Theo",
           "description" => "host",
-          "personality" => "dry",
-          "voice_hint" => "low"
+          "personality" => "dry"
         }
       ],
       "lines" => lines
@@ -68,9 +66,7 @@ defmodule Promptly.PipelineTest do
   end
 
   defp stub_ai(with_cue? \\ true) do
-    stub(ClientMock, :chat, fn _s, _m, _o ->
-      {:ok, %{content: ai_reply(with_cue?), raw: ai_reply(with_cue?), finish_reason: "stop"}}
-    end)
+    stub(ClientMock, :chat, Promptly.AIStub.chat(ai_reply(with_cue?)))
   end
 
   defp stub_voices do

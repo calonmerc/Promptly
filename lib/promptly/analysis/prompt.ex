@@ -10,11 +10,11 @@ defmodule Promptly.Analysis.Prompt do
     "title": string,         // a short episode title
     "summary": string,       // 1-3 sentences
     "show_notes": string,    // a few plain-text paragraphs or bullet lines for the show notes
-    "characters": [ { "name": string, "description": string, "personality": string, "voice_hint": string } ],
+    "characters": [ { "name": string, "description": string, "personality": string } ],
     "lines": [ { "kind": "speech" | "cue", "character": string | null, "source_text": string, "spoken_text": string | null, "delivery": string | null, "gap_ms": integer } ]
   }
 
-  Characters: one entry per speaker. "description" says who they are, "personality" how they come across, "voice_hint" what kind of voice would suit them (age, pitch, pace, accent). Use only what the script shows or implies. A script with a single speaker has one character (use the narrator's name if given, otherwise "Narrator").
+  Characters: one entry per speaker. "description" says who they are and "personality" how they come across. (Voices are described in a separate step; do not describe how anyone sounds.) Use only what the script shows or implies. A script with a single speaker has one character (use the narrator's name if given, otherwise "Narrator").
 
   Lines are the spoken script in order, one entry per spoken turn:
 
@@ -33,7 +33,7 @@ defmodule Promptly.Analysis.Prompt do
   [applause]
 
   Reply:
-  {"title":"...","summary":"...","show_notes":"...","characters":[{"name":"Sam","description":"...","personality":"...","voice_hint":"..."}],"lines":[{"kind":"speech","character":"Sam","source_text":"Hi.","spoken_text":"Hi.","delivery":null,"gap_ms":200},{"kind":"speech","character":"Sam","source_text":"We start at 9.","spoken_text":"We start at nine.","delivery":"smiling","gap_ms":150},{"kind":"cue","character":null,"source_text":"applause","spoken_text":null,"delivery":null,"gap_ms":300}]}
+  {"title":"...","summary":"...","show_notes":"...","characters":[{"name":"Sam","description":"...","personality":"..."}],"lines":[{"kind":"speech","character":"Sam","source_text":"Hi.","spoken_text":"Hi.","delivery":null,"gap_ms":200},{"kind":"speech","character":"Sam","source_text":"We start at 9.","spoken_text":"We start at nine.","delivery":"smiling","gap_ms":150},{"kind":"cue","character":null,"source_text":"applause","spoken_text":null,"delivery":null,"gap_ms":300}]}
   """
 
   def system, do: String.trim(@system)

@@ -19,7 +19,7 @@ defmodule PromptlyWeb.EpisodeLive.CastTest do
 
   defp chars(episode), do: Episodes.get_episode!(episode.id).characters
 
-  test "shows each character with description, personality and hint", %{conn: conn} do
+  test "shows each character with description, personality and voice", %{conn: conn} do
     stub_voices()
     ep = analyzed_episode()
     [mara, _] = chars(ep)
@@ -27,7 +27,7 @@ defmodule PromptlyWeb.EpisodeLive.CastTest do
     {:ok, view, _} = live(conn, ~p"/episodes/#{ep.id}/cast")
     assert render(element(view, "#character-#{mara.id}")) =~ "Co-host"
     assert render(element(view, "#character-#{mara.id}-personality")) =~ "Curious"
-    assert render(element(view, "#character-#{mara.id}-hint")) =~ "warm"
+    assert render(element(view, "#character-#{mara.id}-voice")) =~ "bright, quick"
     assert has_element?(view, "#voice-#{mara.id} option[value=v2]", "Dry")
   end
 
